@@ -1,0 +1,47 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        pip install fastapi uvicorn transformers torch pydantic --quiet
+        pip install torch --index-url https://download.pytorch.org/whl/cpu --quiet
+        pip install pytest httpx --quiet
+
+    - name: Run API tests
+      run: pytest test_api.py -v
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Build Docker image
+      run: docker build -t sentiment-api .
+
+    - name: Verify container starts
+      run: |
+        docker run -d -p 8000:8000 --name test-container sentiment-api
+        sleep 10
+        curl http://localhost:8000
+        docker stop test-container
